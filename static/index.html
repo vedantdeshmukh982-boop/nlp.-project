@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JobGuard AI — Fake Job Post Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: rgba(17, 24, 39, 0.82);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --safe: #10b981;
+      --safe-bg: rgba(16, 185, 129, 0.12);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      background-image:
+        radial-gradient(at 15% 15%, rgba(99, 102, 241, 0.2) 0px, transparent 50%),
+        radial-gradient(at 85% 85%, rgba(16, 185, 129, 0.14) 0px, transparent 50%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+    }
+    .container { width: 100%; max-width: 760px; }
+    .header { text-align: center; margin-bottom: 24px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px;
+      border-radius: 999px; background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.35); color: #c7d2fe; font-size: 12px; margin-bottom: 14px;
+    }
+    .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+    h1 { font-size: 2.05rem; margin-bottom: 8px; }
+    .subtitle { color: var(--muted); font-size: 0.96rem; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px;
+    }
+    .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .chip-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #e5e7eb;
+      padding: 6px 12px; border-radius: 9px; font-size: 12px; cursor: pointer;
+    }
+    textarea {
+      width: 100%; min-height: 165px; padding: 16px; border-radius: 13px;
+      border: 1px solid var(--border); background: rgba(11,15,25,0.78); color: var(--text); font-size: 0.95rem;
+    }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 12px; flex-wrap: wrap; }
+    .meta-hint { font-size: 12px; color: var(--muted); }
+    .btn-group { display: flex; gap: 10px; }
+    .btn-clear { padding: 11px 16px; border-radius: 11px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+    .btn-primary { padding: 11px 22px; border-radius: 11px; border: none; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+    .error-msg { margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: var(--danger-bg); color: #fca5a5; display: none; }
+    .result { margin-top: 22px; padding: 20px; border-radius: 15px; border: 1px solid var(--border); display: none; }
+    .result.fake { background: var(--danger-bg); border-color: rgba(239,68,68,0.42); }
+    .result.real { background: var(--safe-bg); border-color: rgba(16,185,129,0.42); }
+    .result-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 11px; }
+    .verdict { font-size: 1.1rem; font-weight: 700; }
+    .conf-badge { font-size: 0.84rem; padding: 4px 11px; border-radius: 999px; background: rgba(0,0,0,0.28); }
+    .bar-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.09); overflow: hidden; margin-bottom: 12px; }
+    .bar-fill { height: 100%; width: 0%; transition: width 0.5s ease; }
+    .result.fake .bar-fill { background: var(--danger); }
+    .result.real .bar-fill { background: var(--safe); }
+    .xai-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); display: grid; gap: 10px; }
+    .xai-group-title { font-size: 11px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .signal-chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.14); }
+    .signal-chip.flag { background: var(--warn-bg); color: #fde68a; }
+    .signal-chip.model { background: rgba(99,102,241,0.16); color: #c7d2fe; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge"><span class="badge-dot"></span>FastAPI + NLP + Explainable Cues</div>
+      <h1>JobGuard AI</h1>
+      <p class="subtitle">Detect potential recruitment scams and inspect both heuristic red flags and model signals.</p>
+    </div>
+    <div class="card">
+      <div class="samples">
+        <span>Samples:</span>
+        <button class="chip-btn" type="button" onclick="loadSample('fake')">🚨 Scam Post</button>
+        <button class="chip-btn" type="button" onclick="loadSample('real')">✅ Genuine Post</button>
+        <button class="chip-btn" type="button" onclick="loadSample('borderline')">⚖️ Borderline</button>
+      </div>
+      <textarea id="jobText" placeholder="Paste job post here..." oninput="updateCount()"></textarea>
+      <div class="toolbar">
+        <span class="meta-hint" id="charCount">0 characters</span>
+        <div class="btn-group">
+          <button class="btn-clear" type="button" onclick="clearAll()">Clear</button>
+          <button class="btn-primary" id="analyzeBtn" type="button" onclick="analyzeJob()">Analyze Post</button>
+        </div>
+      </div>
+      <div class="error-msg" id="errorMsg"></div>
+      <div class="result" id="resultBox">
+        <div class="result-top">
+          <div class="verdict" id="verdictText"></div>
+          <div class="conf-badge" id="confBadge"></div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+        <p id="resultNote"></p>
+        <div class="xai-section">
+          <div id="flagsBlock" style="display:none;"><div class="xai-group-title">Heuristic Red Flags</div><div class="chips" id="flagsChips"></div></div>
+          <div id="signalsBlock" style="display:none;"><div class="xai-group-title">Model Token Signals</div><div class="chips" id="signalsChips"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const samples = {
+      fake: "Congratulation! Shortlisted for Data Entry Intern role. Salary Rs. 35,000/month, no interview. Pay Rs. 499 onboarding kit fee on UPI and message HR on Telegram.",
+      real: "We are hiring a Python Backend Engineer (0-2 yrs) for our Bhopal office. Build REST APIs with FastAPI, SQL, Git, and Docker. Apply via official careers portal.",
+      borderline: "Hiring remote Python developer for freelance contract. Share GitHub portfolio."
+    };
+    function updateCount() { document.getElementById("charCount").textContent = `${document.getElementById("jobText").value.length} characters`; }
+    function loadSample(t) { document.getElementById("jobText").value = samples[t] || ""; updateCount(); }
+    function clearAll() { document.getElementById("jobText").value = ""; updateCount(); document.getElementById("resultBox").style.display = "none"; }
+    function renderChips(cid, bid, items, cls, prefix) {
+      const c = document.getElementById(cid), b = document.getElementById(bid);
+      if (!items || !items.length) { c.innerHTML = ""; b.style.display = "none"; return; }
+      c.innerHTML = items.map(x => `<span class="signal-chip ${cls}">${prefix} ${x}</span>`).join("");
+      b.style.display = "block";
+    }
+    async function analyzeJob() {
+      const text = document.getElementById("jobText").value.trim();
+      const err = document.getElementById("errorMsg"), box = document.getElementById("resultBox");
+      err.style.display = "none";
+      if (text.length < 10) { err.textContent = "Enter at least 10 characters."; err.style.display = "block"; return; }
+      const res = await fetch("/predict", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({text}) });
+      const data = await res.json();
+      if (!res.ok) { err.textContent = data.detail || "Error"; err.style.display = "block"; return; }
+      const isFake = Boolean(data.is_fake ?? data.prediction === 1);
+      const pct = typeof data.confidence === "number" ? (data.confidence * 100).toFixed(1) : "50.0";
+      box.className = `result ${isFake ? "fake" : "real"}`;
+      document.getElementById("verdictText").textContent = isFake ? "⚠️ Likely Fake / Scam Job" : "✅ Likely Genuine Job";
+      document.getElementById("confBadge").textContent = `${pct}% confidence`;
+      document.getElementById("resultNote").textContent = isFake ? "Red flags detected in posting." : "No strong scam patterns detected.";
+      renderChips("flagsChips", "flagsBlock", data.red_flags, "flag", "🚩");
+      renderChips("signalsChips", "signalsBlock", data.model_signals, "model", "🧠");
+      box.style.display = "block";
+      requestAnimationFrame(() => { document.getElementById("barFill").style.width = `${pct}%`; });
+    }
+  </script>
+</body>
+</html>
